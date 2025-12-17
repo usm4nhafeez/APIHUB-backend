@@ -1,0 +1,1 @@
+# Empty file is fine - Django auto-discovers apps

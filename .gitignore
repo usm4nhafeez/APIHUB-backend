@@ -1,0 +1,56 @@
+# =========================
+# Python / Django
+# =========================
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# =========================
+# Virtual Environments
+# =========================
+myenv/
+venv/
+env/
+.venv/
+
+# =========================
+# Environment variables
+# =========================
+apihub/.env
+.env
+
+# =========================
+# Django
+# =========================
+db.sqlite3
+*.log
+staticfiles/
+media/
+
+# =========================
+# Django migrations (keep __init__.py)
+# =========================
+*/migrations/*
+!*/migrations/__init__.py
+
+# =========================
+# IDE / OS
+# =========================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# =========================
+# Node / Frontend (if added later)
+# =========================
+node_modules/
+.next/
+dist/
+
+# =========================
+# Railway / Deployment
+# =========================
+.env.production
+.env.local
