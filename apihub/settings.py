@@ -82,7 +82,7 @@ else:
         }
     }
 
-# Cache (Redis)
+# Cache (Redis) - with graceful fallback
 redis_url = os.getenv("REDIS_URL")
 if redis_url:
     CACHES = {
@@ -91,6 +91,9 @@ if redis_url:
             "LOCATION": redis_url,
             "OPTIONS": {
                 "CLIENT_CLASS": "django_redis.client.DefaultClient",
+                "IGNORE_EXCEPTIONS": True,
+                "SOCKET_CONNECT_TIMEOUT": 5,
+                "SOCKET_TIMEOUT": 5,
             },
         }
     }

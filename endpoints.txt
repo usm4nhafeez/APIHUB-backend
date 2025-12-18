@@ -1,0 +1,221 @@
+================================================================================
+                          APIHUB BACKEND API ENDPOINTS
+                    Base URL: https://apihub-backend-production.up.railway.app
+================================================================================
+
+================================================================================
+HEALTH CHECK
+================================================================================
+GET  /                          - Health check (returns {"status": "ok"})
+GET  /health/                   - Health check (returns {"status": "ok"})
+
+================================================================================
+AUTHENTICATION (Clerk + JWT)
+================================================================================
+POST /api/v1/auth/clerk/login/  - Exchange Clerk token for Django JWT
+                                  Headers: Authorization: Bearer <clerk_token>
+                                  Response: { access, refresh, user: {id, email, role} }
+
+POST /api/v1/auth/token/refresh/ - Refresh JWT access token
+                                   Body: { refresh: "<refresh_token>" }
+                                   Response: { access }
+
+GET  /api/v1/auth/me/           - Get current user info
+                                  Headers: Authorization: Bearer <jwt_access_token>
+                                  Response: { id, email, role }
+
+================================================================================
+MARKETPLACE (Public - No Auth Required)
+================================================================================
+GET  /api/v1/marketplace/       - List all published APIs
+                                  Query: ?search=<term>
+                                  Response: [{ id, name, description, created_at, subscribers }]
+
+GET  /api/v1/marketplace/<id>/  - Get API details
+                                  Response: { id, name, description, base_url, endpoints, owner, created_at }
+
+================================================================================
+API PUBLISHING (Sellers Only - JWT Required, Role: SELLER or ADMIN)
+================================================================================
+GET  /api/v1/apis/my/           - List seller's own APIs
+                                  Headers: Authorization: Bearer <jwt>
+                                  Response: [{ id, name, status, is_approved, created_at }]
+
+POST /api/v1/apis/create/       - Create new API
+                                  Headers: Authorization: Bearer <jwt>
+                                  Body: {
+                                    name: "My API",
+                                    description: "...",
+                                    base_url: "https://api.example.com",
+                                    endpoints: [
+                                      { path: "/users", method: "GET", description: "..." }
+                                    ]
+                                  }
+                                  Response: { id, name, status }
+
+GET  /api/v1/apis/<id>/         - Get API details (owner only)
+                                  Headers: Authorization: Bearer <jwt>
+                                  Response: { id, name, description, base_url, status, is_approved, endpoints }
+
+PUT  /api/v1/apis/<id>/         - Update API
+                                  Headers: Authorization: Bearer <jwt>
+                                  Body: { name?, description?, base_url? }
+                                  Response: { updated: true }
+
+DELETE /api/v1/apis/<id>/       - Delete API
+                                  Headers: Authorization: Bearer <jwt>
+                                  Response: 204 No Content
+
+POST /api/v1/apis/<id>/submit/  - Submit API for approval
+                                  Headers: Authorization: Bearer <jwt>
+                                  Response: { status: "PENDING" }
+
+================================================================================
+API TEST CONSOLE (Public - Rate Limited)
+================================================================================
+POST /api/v1/apis/test/         - Test any API endpoint (10 requests/minute)
+                                  Body: {
+                                    method: "GET",
+                                    url: "https://api.example.com/endpoint",
+                                    headers: { "X-Custom": "value" },
+                                    params: { "key": "value" },
+                                    body: { ... }
+                                  }
+                                  Response: { status, time_ms, headers, data }
+
+================================================================================
+API CONSUMPTION (API Key Required)
+================================================================================
+POST /api/v1/apis/consume/      - Proxy request to subscribed API
+                                  Headers: X-API-KEY: <your_api_key>
+                                  Body: {
+                                    method: "GET",
+                                    path: "/users",
+                                    headers: {},
+                                    params: {},
+                                    body: {}
+                                  }
+                                  Response: <proxied API response>
+
+================================================================================
+BILLING & SUBSCRIPTIONS (JWT Required)
+================================================================================
+POST /api/v1/billing/subscribe/<api_id>/  - Subscribe to an API
+                                            Headers: Authorization: Bearer <jwt>
+                                            Body: { plan: "FREE" | "PREMIUM" }
+                                            Response (FREE): { subscription_id, plan, api_key }
+                                            Response (PREMIUM): { checkout_url }
+
+GET  /api/v1/billing/subscriptions/       - List my subscriptions
+                                            Headers: Authorization: Bearer <jwt>
+                                            Response: [{
+                                              id, api_id, api_name, plan, is_active, created_at
+                                            }]
+
+POST /api/v1/billing/subscriptions/<id>/cancel/  - Cancel subscription
+                                                   Headers: Authorization: Bearer <jwt>
+                                                   Response: { cancelled: true }
+
+GET  /api/v1/billing/keys/                - List my API keys
+                                            Headers: Authorization: Bearer <jwt>
+                                            Response: [{
+                                              id, api_id, api_name, key, is_active, expires_at, created_at
+                                            }]
+
+POST /api/v1/billing/keys/<id>/revoke/    - Revoke an API key
+                                            Headers: Authorization: Bearer <jwt>
+                                            Response: { revoked: true }
+
+POST /api/v1/billing/stripe/webhook/      - Stripe webhook (internal use)
+
+================================================================================
+ANALYTICS (Sellers Only - JWT Required)
+================================================================================
+GET  /api/v1/analytics/api/<id>/          - Get API analytics
+                                            Headers: Authorization: Bearer <jwt>
+                                            Query: ?days=7
+                                            Response: {
+                                              api_id, api_name, period_days,
+                                              total_calls, error_count, avg_response_ms,
+                                              error_rate, daily: [{ date, count }]
+                                            }
+
+================================================================================
+ADMIN PANEL (Admin Only - JWT Required, Role: ADMIN)
+================================================================================
+GET  /api/v1/admin/dashboard/             - Admin dashboard stats
+                                            Headers: Authorization: Bearer <jwt>
+                                            Response: {
+                                              users: { total, active },
+                                              apis: { total, published, pending },
+                                              subscriptions, revenue
+                                            }
+
+GET  /api/v1/admin/apis/                  - List all APIs
+                                            Headers: Authorization: Bearer <jwt>
+                                            Query: ?status=PENDING
+                                            Response: [{ id, name, status, is_approved, created_at, owner__email }]
+
+POST /api/v1/admin/apis/<id>/review/      - Approve or reject API
+                                            Headers: Authorization: Bearer <jwt>
+                                            Body: { action: "approve" | "reject" }
+                                            Response: { status: "PUBLISHED" | "REJECTED" }
+
+GET  /api/v1/admin/users/                 - List all users
+                                            Headers: Authorization: Bearer <jwt>
+                                            Response: [{ id, email, role, is_active, created_at }]
+
+POST /api/v1/admin/users/<id>/block/      - Block/unblock user
+                                            Headers: Authorization: Bearer <jwt>
+                                            Response: { user_id, is_active }
+
+================================================================================
+USER ROLES
+================================================================================
+CONSUMER - Can browse marketplace, subscribe to APIs, consume APIs
+SELLER   - All consumer permissions + can publish APIs, view analytics
+ADMIN    - All permissions + admin panel access
+
+================================================================================
+AUTHENTICATION FLOW
+================================================================================
+1. User signs in with Clerk (frontend)
+2. Frontend gets Clerk session token
+3. POST /api/v1/auth/clerk/login/ with Clerk token
+4. Backend returns Django JWT (access + refresh)
+5. Use JWT for all authenticated requests: Authorization: Bearer <access_token>
+6. When access token expires, POST /api/v1/auth/token/refresh/ with refresh token
+
+================================================================================
+SUBSCRIPTION FLOW
+================================================================================
+1. Browse marketplace: GET /api/v1/marketplace/
+2. View API details: GET /api/v1/marketplace/<id>/
+3. Subscribe: POST /api/v1/billing/subscribe/<id>/ with { plan: "FREE" }
+4. Get API key from response
+5. Use API: POST /api/v1/apis/consume/ with X-API-KEY header
+
+================================================================================
+API PUBLISHING FLOW
+================================================================================
+1. Create API: POST /api/v1/apis/create/
+2. API status is "DRAFT"
+3. Submit for approval: POST /api/v1/apis/<id>/submit/
+4. API status becomes "PENDING"
+5. Admin approves: POST /api/v1/admin/apis/<id>/review/ { action: "approve" }
+6. API status becomes "PUBLISHED", appears in marketplace
+
+================================================================================
+HTTP STATUS CODES
+================================================================================
+200 - Success
+201 - Created
+204 - No Content (successful delete)
+400 - Bad Request (validation error)
+401 - Unauthorized (missing/invalid token)
+403 - Forbidden (insufficient permissions)
+404 - Not Found
+429 - Too Many Requests (rate limited)
+500 - Server Error
+502 - Bad Gateway (upstream API error)
+504 - Gateway Timeout (upstream timeout)
